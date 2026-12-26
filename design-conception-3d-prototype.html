@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Design Conception 3D — Prototype</title>
+<meta name="claude:search" content="Prototype de configurateur 3D pour motos, voitures et vélos. Permet de choisir une catégorie puis un modèle dans un catalogue, puis de visualiser et personnaliser un véhicule en 3D (rotation, zoom, couleur, roues). Interface sombre, style atelier automobile/moto, étapes guidées.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --bg:#0f1115; --panel:#171a21; --panel2:#1f232c; --text:#f2f3f5; --muted:#9aa1ad;
+  --accent:#ff5a1f; --accent2:#2fb8ff; --border:#2a2f3a; color-scheme: dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){--bg:#f4f5f7;--panel:#ffffff;--panel2:#eceef2;--text:#161923;--muted:#5b6270;--border:#dde1e8;color-scheme: light;}
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+header .logo{font-weight:800;font-size:18px;letter-spacing:.3px}
+header .logo span{color:var(--accent)}
+.steps{display:flex;gap:6px;margin-left:auto;font-size:12px;color:var(--muted)}
+.steps b{color:var(--text)}
+main{flex:1;display:flex;min-height:0}
+.panel{background:var(--panel);border-right:1px solid var(--border);padding:18px;overflow-y:auto}
+.cat-panel{width:220px}
+.cat-btn{display:block;width:100%;text-align:left;padding:14px;margin-bottom:10px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer;font-size:15px}
+.cat-btn.active{border-color:var(--accent);background:linear-gradient(135deg,#ff5a1f22,#ff5a1f08)}
+.cat-btn small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.model-panel{width:260px}
+.model-card{padding:12px;margin-bottom:10px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);cursor:pointer}
+.model-card.active{border-color:var(--accent2)}
+.model-card h4{margin:0 0 4px;font-size:14px}
+.model-card span{font-size:12px;color:var(--muted)}
+.viewer-wrap{flex:1;position:relative;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%, #20242e, var(--bg))}
+#canvas-host{width:100%;height:100%}
+.hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--muted);background:#00000055;padding:6px 12px;border-radius:20px}
+.custo-panel{width:260px}
+.custo-panel h3{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:18px 0 10px}
+.custo-panel h3:first-child{margin-top:0}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.swatch{width:28px;height:28px;border-radius:50%;cursor:pointer;border:2px solid var(--border)}
+.swatch.active{border-color:var(--text)}
+.opt-row{display:flex;gap:8px}
+.opt-btn{flex:1;padding:8px;font-size:12px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer}
+.opt-btn.active{border-color:var(--accent);color:var(--accent)}
+input[type=text]{width:100%;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text)}
+.empty{color:var(--muted);font-size:13px;padding:20px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Design <span>Conception</span> 3D</div>
+  <div class="steps">Étape : <b id="stepLabel">1. Choix de la catégorie</b></div>
+</header>
+<main>
+  <div class="panel cat-panel">
+    <div class="cat-btn" data-cat="moto">🏍️ Motos<small>Catalogue actif</small></div>
+    <div class="cat-btn" data-cat="voiture">🚗 Voitures<small>Bientôt disponible</small></div>
+    <div class="cat-btn" data-cat="velo">🚲 Vélos<small>Bientôt disponible</small></div>
+  </div>
+  <div class="panel model-panel" id="modelPanel">
+    <div class="empty">Choisissez une catégorie</div>
+  </div>
+  <div class="viewer-wrap">
+    <div id="canvas-host"></div>
+    <div class="hint" id="hint">Glissez pour tourner · Molette pour zoomer</div>
+  </div>
+  <div class="panel custo-panel" id="custoPanel">
+    <div class="empty">Choisissez un modèle pour commencer la personnalisation</div>
+  </div>
+</main>
+
+<script>
+// ---------- Catalogue réel (issu de vehicules.json / pieces.json) ----------
+const CATALOG = {
+  moto: [
+    {id:'yamaha-yz250f-2011', brand:'Yamaha', model:'YZ 250 F', year:2011,
+      specs:{diametre_roue_avant_pouces:21, diametre_roue_arriere_pouces:19, diametre_guidon_mm:28.6}},
+    {id:'honda-crf250-2015', brand:'Honda', model:'CRF 250 R', year:2015, specs:null},
+    {id:'kawasaki-kx250-2018', brand:'Kawasaki', model:'KX 250', year:2018, specs:null},
+  ],
+  voiture: [], velo: []
+};
+
+const PIECES = [
+  {id:'roue-av-21-standard', famille:'roues', nom:'Jante avant 21" rayons standard', prix:189.90, regle:'diametre_roue_avant_pouces', valeur:21},
+  {id:'roue-ar-19-standard', famille:'roues', nom:'Jante arrière 19" rayons standard', prix:199.90, regle:'diametre_roue_arriere_pouces', valeur:19},
+  {id:'guidon-alu-28_6', famille:'guidon', nom:'Guidon aluminium renforcé Ø28.6mm', prix:79.90, regle:'diametre_guidon_mm', valeur:28.6},
+  {id:'kitdeco-yz-2011-generique', famille:'deco', nom:'Kit déco générique YZ 2011', prix:129.00, regle:'modele_explicite', valeur:['yamaha-yz250f-2011']},
+];
+const FAMILLES_LABELS = {roues:'Roues & jantes', guidon:'Guidons & poignées', deco:'Kits déco & stickers'};
+
+function getPiecesCompatibles(vehicule){
+  if(!vehicule.specs) return [];
+  return PIECES.filter(p=>{
+    if(p.regle==='modele_explicite') return p.valeur.includes(vehicule.id);
+    return vehicule.specs[p.regle] === p.valeur;
+  });
+}
+
+let currentCat=null, currentModel=null;
+
+const catBtns = document.querySelectorAll('.cat-btn');
+const modelPanel = document.getElementById('modelPanel');
+const custoPanel = document.getElementById('custoPanel');
+const stepLabel = document.getElementById('stepLabel');
+
+catBtns.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    if(!CATALOG[btn.dataset.cat].length){ return; }
+    currentCat = btn.dataset.cat;
+    catBtns.forEach(b=>b.classList.toggle('active', b===btn));
+    renderModels();
+    stepLabel.textContent = '2. Choix du modèle';
+  });
+});
+
+function renderModels(){
+  const list = CATALOG[currentCat];
+  modelPanel.innerHTML = list.map(m=>`
+    <div class="model-card" data-id="${m.id}">
+      <h4>${m.brand} ${m.model}</h4>
+      <span>${m.year}</span>
+    </div>`).join('');
+  modelPanel.querySelectorAll('.model-card').forEach(card=>{
+    card.addEventListener('click', ()=>{
+      modelPanel.querySelectorAll('.model-card').forEach(c=>c.classList.toggle('active', c===card));
+      currentModel = list.find(m=>m.id===card.dataset.id);
+      stepLabel.textContent = '3. Personnalisation 3D';
+      renderCusto();
+    });
+  });
+}
+
+function renderCusto(){
+  const compat = getPiecesCompatibles(currentModel);
+  let html = '<h3>Pièces compatibles (catalogue)</h3>';
+  if(compat.length===0){
+    html += `<div class="empty">Aucune pièce cataloguée pour ce modèle pour l'instant.</div>`;
+  } else {
+    const parFamille = {};
+    compat.forEach(p=>{ (parFamille[p.famille] = parFamille[p.famille]||[]).push(p); });
+    Object.keys(parFamille).forEach(fam=>{
+      html += `<div style="font-size:12px;color:var(--accent2);margin:10px 0 4px">${FAMILLES_LABELS[fam]||fam}</div>`;
+      parFamille[fam].forEach(p=>{
+        html += `<div class="model-card" data-id="${p.id}"><h4>${p.nom}</h4><span>${p.prix.toFixed(2)} €</span></div>`;
+      });
+    });
+  }
+  html += `<h3>Esthétique libre</h3>
+    <div class="swatches" id="colorSw">
+      ${['#ff5a1f','#2fb8ff','#ffffff','#1a1a1a','#ffd400','#2ecc71'].map(c=>`<div class="swatch" style="background:${c}" data-c="${c}"></div>`).join('')}
+    </div>
+    <h3>Plaque numéro</h3>
+    <input type="text" id="numInput" maxlength="3" placeholder="ex: 47">`;
+  custoPanel.innerHTML = html;
+  document.querySelectorAll('#colorSw .swatch').forEach(s=>{
+    s.addEventListener('click', ()=>{
+      document.querySelectorAll('#colorSw .swatch').forEach(x=>x.classList.remove('active'));
+      s.classList.add('active');
+      setBodyColor(s.dataset.c);
+    });
+  });
+  const numInputEl = document.getElementById('numInput');
+  if(numInputEl) numInputEl.addEventListener('input', e=> setPlateNumber(e.target.value));
+}
+
+// ---------- Scène 3D (placeholder générique — à remplacer par de vrais modèles GLTF) ----------
+let scene, camera, renderer, bike, frameMat, wheels=[], plateCanvas, plateTex;
+function initScene(){
+  const host = document.getElementById('canvas-host');
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(45, host.clientWidth/host.clientHeight, 0.1, 100);
+  camera.position.set(3.2,1.6,3.2);
+  renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setSize(host.clientWidth, host.clientHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  host.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xffffff,0x202020,1.1));
+  const dl = new THREE.DirectionalLight(0xffffff,0.8); dl.position.set(3,5,2); scene.add(dl);
+
+  bike = new THREE.Group();
+  frameMat = new THREE.MeshStandardMaterial({color:0xff5a1f, metalness:0.4, roughness:0.4});
+  const tireMat = new THREE.MeshStandardMaterial({color:0x111111, roughness:0.9});
+  const rimMatRayons = new THREE.MeshStandardMaterial({color:0xcccccc, metalness:0.8, roughness:0.3, wireframe:true});
+  const rimMatMag = new THREE.MeshStandardMaterial({color:0xcccccc, metalness:0.8, roughness:0.3});
+
+  // cadre
+  const frame = new THREE.Mesh(new THREE.CapsuleGeometry(0.12,1.2,4,8), frameMat);
+  frame.rotation.z = Math.PI/2.5; frame.position.set(0,0.75,0);
+  bike.add(frame);
+  // selle
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.12,0.3), new THREE.MeshStandardMaterial({color:0x222222}));
+  seat.position.set(-0.25,1.05,0); bike.add(seat);
+  // guidon
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.7,8), new THREE.MeshStandardMaterial({color:0x333333, metalness:0.6}));
+  bar.rotation.z = Math.PI/2; bar.position.set(0.75,1.25,0); bike.add(bar);
+  // roues
+  function makeWheel(x){
+    const g = new THREE.Group();
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.42,0.11,12,24), tireMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3,0.04,8,20), rimMatRayons);
+    g.add(tire, rim); g.position.set(x,0.42,0); g.userData.rim = rim;
+    return g;
+  }
+  const wf = makeWheel(0.85), wr = makeWheel(-0.85);
+  bike.add(wf, wr); wheels=[wf,wr];
+
+  // plaque numéro (texture canvas)
+  plateCanvas = document.createElement('canvas'); plateCanvas.width=256; plateCanvas.height=256;
+  plateTex = new THREE.CanvasTexture(plateCanvas);
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.4,0.4), new THREE.MeshStandardMaterial({map:plateTex, transparent:true}));
+  plate.position.set(0.15,0.95,0.2); plate.rotation.y = -0.3; bike.add(plate);
+  drawPlate('');
+
+  bike.scale.set(0.001,0.001,0.001); // masqué tant qu'aucun modèle choisi
+  scene.add(bike);
+  animate();
+  window.addEventListener('resize', onResize);
+  addDragControls(host);
+}
+
+function drawPlate(num){
+  const ctx = plateCanvas.getContext('2d');
+  ctx.clearRect(0,0,256,256);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(28,78,200,100);
+  ctx.fillStyle = '#111111'; ctx.font = 'bold 72px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(num||'', 128, 128);
+  plateTex.needsUpdate = true;
+}
+function setPlateNumber(v){ drawPlate(v); }
+function setBodyColor(hex){ frameMat.color.set(hex); }
+function setWheelStyle(style){
+  wheels.forEach(w=>{
+    w.userData.rim.material.wireframe = (style==='rayons');
+  });
+}
+
+function onResize(){
+  const host = document.getElementById('canvas-host');
+  camera.aspect = host.clientWidth/host.clientHeight; camera.updateProjectionMatrix();
+  renderer.setSize(host.clientWidth, host.clientHeight);
+}
+function animate(){ requestAnimationFrame(animate); renderer.render(scene,camera); }
+
+// contrôle caméra simple (drag = orbite, molette = zoom)
+function addDragControls(host){
+  let dragging=false, lastX=0, lastY=0, theta=0.8, phi=1.1, radius=4.5;
+  function updateCam(){
+    camera.position.x = radius*Math.sin(phi)*Math.sin(theta);
+    camera.position.z = radius*Math.sin(phi)*Math.cos(theta);
+    camera.position.y = radius*Math.cos(phi);
+    camera.lookAt(0,0.7,0);
+  }
+  updateCam();
+  host.addEventListener('pointerdown', e=>{dragging=true; lastX=e.clientX; lastY=e.clientY;});
+  window.addEventListener('pointerup', ()=>dragging=false);
+  window.addEventListener('pointermove', e=>{
+    if(!dragging) return;
+    theta -= (e.clientX-lastX)*0.01; phi -= (e.clientY-lastY)*0.01;
+    phi = Math.max(0.3, Math.min(1.5, phi));
+    lastX=e.clientX; lastY=e.clientY; updateCam();
+  });
+  host.addEventListener('wheel', e=>{
+    radius += e.deltaY*0.003; radius = Math.max(2, Math.min(9, radius)); updateCam(); e.preventDefault();
+  }, {passive:false});
+}
+
+initScene();
+
+// révèle le véhicule quand un modèle est choisi
+const obs = new MutationObserver(()=>{});
+document.addEventListener('click', ()=>{
+  if(currentModel){
+    bike.scale.set(1,1,1);
+  }
+});
+</script>
+</body>
+</html>

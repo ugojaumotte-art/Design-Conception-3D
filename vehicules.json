@@ -1,0 +1,41 @@
+{
+  "categories": [
+    { "id": "moto", "label": "Motos" },
+    { "id": "voiture", "label": "Voitures" },
+    { "id": "velo", "label": "Vélos" }
+  ],
+
+  "marques": [
+    { "id": "yamaha", "label": "Yamaha", "categories": ["moto"] },
+    { "id": "honda", "label": "Honda", "categories": ["moto"] },
+    { "id": "kawasaki", "label": "Kawasaki", "categories": ["moto"] }
+  ],
+
+  "modeles": [
+    {
+      "id": "yamaha-yz250f-2011",
+      "marque_id": "yamaha",
+      "categorie_id": "moto",
+      "nom": "YZ 250 F",
+      "annee": 2011,
+      "type_moto": "motocross",
+      "specs": {
+        "cylindree_cc": 250,
+        "diametre_roue_avant_pouces": 21,
+        "diametre_roue_arriere_pouces": 19,
+        "diametre_guidon_mm": 28.6
+      },
+      "modele_3d": {
+        "statut": "placeholder",
+        "format": "glb",
+        "chemin": null
+      },
+      "pieces_compatibles": [
+        "roue-av-21-standard",
+        "roue-ar-19-standard",
+        "guidon-alu-28_6",
+        "kitdeco-yz-2011-generique"
+      ]
+    }
+  ]
+}

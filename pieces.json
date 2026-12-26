@@ -1,0 +1,63 @@
+{
+  "familles_pieces": [
+    { "id": "roues", "label": "Roues & jantes", "champs_specifiques": ["diametre_pouces", "largeur_mm", "materiau"] },
+    { "id": "pneus", "label": "Pneus", "champs_specifiques": ["diametre_pouces", "largeur_mm", "profil"] },
+    { "id": "guidon", "label": "Guidons & poignées", "champs_specifiques": ["diametre_mm", "largeur_mm", "materiau"] },
+    { "id": "selle", "label": "Selle", "champs_specifiques": ["hauteur_mm", "longueur_mm", "materiau"] },
+    { "id": "plastiques", "label": "Plastiques", "champs_specifiques": ["couleur_defaut", "compatible_kit_deco"] },
+    { "id": "deco", "label": "Kits déco & stickers", "champs_specifiques": ["style", "couleurs_disponibles"] },
+    { "id": "mecanique", "label": "Pièces mécaniques", "champs_specifiques": ["cylindree_compatible_cc", "type"] },
+    { "id": "accessoires", "label": "Accessoires", "champs_specifiques": ["type_fixation"] }
+  ],
+
+  "pieces": [
+    {
+      "id": "roue-av-21-standard",
+      "famille_id": "roues",
+      "nom": "Jante avant 21\" rayons standard",
+      "prix_eur": 189.90,
+      "photo": null,
+      "modele_3d": { "statut": "placeholder", "format": "glb", "chemin": null },
+      "compatibilite": {
+        "regle": "diametre_roue_avant_pouces",
+        "valeur_requise": 21
+      }
+    },
+    {
+      "id": "roue-ar-19-standard",
+      "famille_id": "roues",
+      "nom": "Jante arrière 19\" rayons standard",
+      "prix_eur": 199.90,
+      "photo": null,
+      "modele_3d": { "statut": "placeholder", "format": "glb", "chemin": null },
+      "compatibilite": {
+        "regle": "diametre_roue_arriere_pouces",
+        "valeur_requise": 19
+      }
+    },
+    {
+      "id": "guidon-alu-28_6",
+      "famille_id": "guidon",
+      "nom": "Guidon aluminium renforcé Ø28.6mm",
+      "prix_eur": 79.90,
+      "photo": null,
+      "modele_3d": { "statut": "placeholder", "format": "glb", "chemin": null },
+      "compatibilite": {
+        "regle": "diametre_guidon_mm",
+        "valeur_requise": 28.6
+      }
+    },
+    {
+      "id": "kitdeco-yz-2011-generique",
+      "famille_id": "deco",
+      "nom": "Kit déco générique YZ 2011",
+      "prix_eur": 129.00,
+      "photo": null,
+      "modele_3d": { "statut": "non_applicable", "format": null, "chemin": null },
+      "compatibilite": {
+        "regle": "modele_id_explicite",
+        "valeur_requise": ["yamaha-yz250f-2011"]
+      }
+    }
+  ]
+}
